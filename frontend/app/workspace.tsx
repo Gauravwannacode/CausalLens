@@ -4,6 +4,7 @@ import { Activity, BarChart3, BookOpen, ChevronRight, CircleHelp, Database, Flas
 import { Account } from './account';
 import { DatasetPanel, Roles } from './dataset';
 import { Graph } from './graph';
+import { Distribution, Intervention } from './intervention';
 import { Results } from './results';
 import { Dataset, loadProfile, Profile } from '../lib/api';
 import { Analysis, analyze } from '../lib/result';
@@ -41,6 +42,7 @@ export function Workspace() {
   const [positions, setPositions] = useState<Positions>(samplePositions);
   const [view, setView] = useState<View>('results');
   const [analysis, setAnalysis] = useState<Analysis | null>(snapshot.analysis as Analysis);
+  const [distribution, setDistribution] = useState<Distribution | null>(null);
   const [treatment, setTreatment] = useState('');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
@@ -53,6 +55,7 @@ export function Workspace() {
     setWorking(false);
     setError('');
     setAnalysis(null);
+    setDistribution(null);
   }
 
   async function select(next: Dataset) {
@@ -127,6 +130,7 @@ export function Workspace() {
             : !working && <section className="card section-pad"><h2>No current analysis</h2><p className="muted">Assign variables, draw the DAG, and run the analysis to see the estimated effects.</p><div className="toolbar"><button className="button" onClick={() => setView('dataset')}>Open dataset</button><button className="button" onClick={() => setView('graph')}>Edit DAG</button></div></section>}
         </>}
         {view === 'guide' && <Guide/>}
+        {view === 'intervention' && <Intervention study={study} ready={ready} result={distribution} onResult={setDistribution}/>}
       </main>
     </div>
   </>;

@@ -1,13 +1,19 @@
 """FastAPI routes for the CausalLens workspace."""
 import os
+import sys
 from threading import BoundedSemaphore
 from contextlib import contextmanager
+
+# pgmpy's legacy PyTorch dependency must initialize before SciPy on Windows.
+if sys.platform == "win32":
+    import torch  # noqa: F401
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .datasets import profile, read_dataset
 from .graph import Study, suggest
+from .intervention import Query, intervene
 
 app = FastAPI(title="CausalLens", version="0.1.0")
 compute_slot = BoundedSemaphore(1)
@@ -55,3 +61,12 @@ def run_analysis(study: Study, authorization: str | None = Header(default=None))
 
     with analysis_slot():
         return analyze(study, read_dataset(study.path, authorization))
+
+
+@app.post("/intervention")
+def run_intervention(query: Query, authorization: str | None = Header(default=None)) -> dict:
+    """Predict the outcome distribution under a fixed treatment setting."""
+    with analysis_slot():
+        return intervene(query, read_dataset(query.path, authorization))
+
+
