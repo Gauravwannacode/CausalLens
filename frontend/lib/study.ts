@@ -4,6 +4,18 @@ import type { Roles } from '../app/dataset';
 export type Arrow = { source: string; target: string };
 export type Study = Roles & { path?: string; edges: Arrow[] };
 export type Positions = Record<string, { x: number; y: number }>;
+type VariableRole = 'Covariate' | 'Treatment' | 'Outcome';
+
+export function graphVariables(study: Study, positions: Positions) {
+  function variable(title: string, role: VariableRole, fallback: { x: number; y: number }) {
+    return { id: title, data: { title, role }, position: Object.hasOwn(positions, title) ? positions[title] : fallback, type: 'variable' as const };
+  }
+  return [
+    ...study.covariates.map((title, index) => variable(title, 'Covariate', { x: 25, y: 25 + index * 85 })),
+    ...study.treatments.map((title, index) => variable(title, 'Treatment', { x: 210, y: 25 + index * 85 })),
+    ...(study.outcome ? [variable(study.outcome, 'Outcome', { x: 400, y: 115 })] : []),
+  ];
+}
 
 export const sample: Dataset = { name: 'training_outcomes.csv' };
 export const sampleRoles: Roles = { outcome: 'Final score', treatments: ['Training'], covariates: ['Prior score', 'Experience'] };

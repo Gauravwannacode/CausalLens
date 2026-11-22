@@ -56,5 +56,5 @@ def suggest(study: Study, frame: pd.DataFrame) -> list[dict]:
     for index, source in enumerate(study.columns):
         for target in study.columns[index + 1:]:
             if source in correlations and target in correlations and abs(correlations.loc[source, target]) >= 0.18:
-                edges.append({"source": source, "target": target})
-    return edges
+                edges.append((abs(correlations.loc[source, target]), source, target))
+    return [{"source": source, "target": target} for _, source, target in sorted(edges, reverse=True)[:120]]

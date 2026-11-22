@@ -17,7 +17,7 @@ export function Account() {
       setOpen(true);
     }
     if (!client) return;
-    const { data } = client.auth.onAuthStateChange((_, session) => setUser(session?.user.email));
+    const { data } = client.auth.onAuthStateChange((_, session) => setUser(session ? session.user.email || 'Your account' : undefined));
     return () => data.subscription.unsubscribe();
   }, [client]);
 

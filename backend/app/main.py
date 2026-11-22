@@ -10,10 +10,12 @@ if sys.platform == "win32":
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 
 from .datasets import profile, read_dataset
 from .graph import Study, suggest
 from .intervention import Query, intervene
+from .report import ReportStudy, export_report
 
 app = FastAPI(title="CausalLens", version="0.1.0")
 compute_slot = BoundedSemaphore(1)
@@ -68,5 +70,15 @@ def run_intervention(query: Query, authorization: str | None = Header(default=No
     """Predict the outcome distribution under a fixed treatment setting."""
     with analysis_slot():
         return intervene(query, read_dataset(query.path, authorization))
+
+
+@app.post("/report", response_class=Response)
+def run_report(study: ReportStudy, authorization: str | None = Header(default=None)) -> Response:
+    """Reproduce the current study as a downloadable PDF."""
+    with analysis_slot():
+        pdf = export_report(study, read_dataset(study.path, authorization))
+    return Response(pdf.getvalue(), media_type="application/pdf", headers={
+        "Content-Disposition": 'attachment; filename="causallens-report.pdf"', "Cache-Control": "no-store",
+    })
 
 

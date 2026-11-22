@@ -103,7 +103,7 @@ export function DatasetPanel({ dataset, profile, roles, select, changeRoles }: {
                 treatments: roles.treatments.filter(name => name !== column.name).concat(next === 'treatment' ? [column.name] : []),
                 covariates: roles.covariates.filter(name => name !== column.name).concat(next === 'covariate' ? [column.name] : []),
               });
-            }}><option value="">Unassigned</option><option value="outcome" disabled={column.kind !== 'Numeric'}>Outcome</option><option value="treatment" disabled={column.kind !== 'Numeric'}>Treatment</option><option value="covariate">Covariate</option></select></td>
+            }}><option value="">Unassigned</option><option value="outcome" disabled={column.kind !== 'Numeric'}>Outcome</option><option value="treatment" disabled={column.kind !== 'Numeric' || (role !== 'treatment' && roles.treatments.length >= 5)}>Treatment</option><option value="covariate" disabled={role !== 'covariate' && roles.covariates.length >= 15}>Covariate</option></select></td>
           </tr>;
         })}</tbody></table></div>
     </section>}

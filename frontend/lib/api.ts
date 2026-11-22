@@ -4,7 +4,7 @@ export type Bin = { label: string; count: number };
 export type Profile = { rows: number; columns: {name: string; kind: string; missing: number; distribution: Bin[]}[] };
 export type Dataset = { name: string; path?: string };
 
-export async function api<T>(endpoint: string, body?: object, authenticated = false): Promise<T> {
+export async function apiResponse(endpoint: string, body?: object, authenticated = false): Promise<Response> {
   const headers: Record<string,string> = {};
   if (authenticated) {
     const session = (await browserClient()?.auth.getSession())?.data.session;
@@ -19,6 +19,11 @@ export async function api<T>(endpoint: string, body?: object, authenticated = fa
     const error = await response.json().catch(() => null);
     throw new Error(typeof error?.detail === 'string' ? error.detail : 'The request could not be completed.');
   }
+  return response;
+}
+
+export async function api<T>(endpoint: string, body?: object, authenticated = false): Promise<T> {
+  const response = await apiResponse(endpoint, body, authenticated);
   return response.json() as Promise<T>;
 }
 

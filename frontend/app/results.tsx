@@ -28,9 +28,9 @@ export function Comparison({ result }: { result: Finding }) {
   </div>;
 }
 
-export function Results({ analysis, treatment, setTreatment, study, positions, capture, onEdit }: {
+export function Results({ analysis, treatment, setTreatment, study, positions, onEdit }: {
   analysis: Analysis; treatment: string; setTreatment: (value: string) => void; study: Study;
-  positions: Positions; capture?: React.Ref<HTMLDivElement>; onEdit: () => void;
+  positions: Positions; onEdit: () => void;
 }) {
   const result = analysis.results.find(item => item.treatment === treatment) || analysis.results[0];
   const menu = analysis.results.length > 1 && <label className="result-selector">Treatment
@@ -67,7 +67,7 @@ export function Results({ analysis, treatment, setTreatment, study, positions, c
         <header className="card-heading"><div className="card-icon teal"><GitBranch size={18}/></div>
           <div><h2>Causal graph</h2><p>Assumed data-generating relationships</p></div><button className="text-button" onClick={onEdit}>Edit DAG</button>
         </header>
-        <Graph study={study} positions={positions} effects={primary.effect === undefined ? undefined : { [result.treatment]: primary.effect }} capture={capture}/>
+        <Graph study={study} positions={positions} effects={primary.effect === undefined ? undefined : { [result.treatment]: primary.effect }}/>
         <div className="graph-legend"><span><i className="legend-covariate"/>Covariate</span><span><i className="legend-treatment"/>Treatment</span><span><i className="legend-outcome"/>Outcome</span></div>
       </section>
       <section className="card lower-card">

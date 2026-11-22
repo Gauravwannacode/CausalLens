@@ -1,12 +1,13 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Activity, BarChart3, BookOpen, ChevronRight, CircleHelp, Database, FlaskConical, GitBranch, Play, ScanLine } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, ChevronRight, CircleHelp, Database, Download, FlaskConical, GitBranch, Play, ScanLine } from 'lucide-react';
 import { Account } from './account';
 import { DatasetPanel, Roles } from './dataset';
 import { Graph } from './graph';
 import { Distribution, Intervention } from './intervention';
 import { Results } from './results';
 import { Dataset, loadProfile, Profile } from '../lib/api';
+import { downloadGraph, downloadReport } from '../lib/export';
 import { Analysis, analyze } from '../lib/result';
 import { Arrow, columns, Positions, sample, sampleEdges, samplePositions, sampleRoles } from '../lib/study';
 import snapshot from '../lib/example.json';
@@ -46,16 +47,36 @@ export function Workspace() {
   const [treatment, setTreatment] = useState('');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const requestGeneration = useRef(0);
   const study = { ...roles, path: dataset.path, edges };
   const ready = Boolean(roles.outcome && roles.treatments.length);
+  const current = analysis?.results.find(item => item.treatment === treatment) || analysis?.results[0];
 
   function invalidate() {
     requestGeneration.current += 1;
     setWorking(false);
     setError('');
+    setExportError('');
     setAnalysis(null);
     setDistribution(null);
+  }
+
+  async function save(kind: 'report' | 'graph') {
+    setExporting(true);
+    setExportError('');
+    try {
+      if (kind === 'report') {
+        await downloadReport(study, distribution ? { variable: distribution.variable, value: distribution.value } : undefined);
+      } else {
+        await downloadGraph(study, positions, current && 'estimates' in current ? current : undefined);
+      }
+    } catch (failure) {
+      setExportError(failure instanceof Error ? failure.message : 'The export could not be generated.');
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function select(next: Dataset) {
@@ -119,10 +140,15 @@ export function Workspace() {
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14}/><span>{headings[view].title}</span></div>
         <div className="page-heading">
           <div><h1>{headings[view].title}</h1><p>{headings[view].description}</p></div>
-          {view !== 'guide' && <div className="toolbar page-actions"><button className="button primary" disabled={working || !ready} onClick={() => void run()}><Play size={15}/>{working ? 'Running…' : 'Run analysis'}</button></div>}
+          {view !== 'guide' && <div className="toolbar page-actions">
+            {(view === 'results' || view === 'intervention') && analysis && <button className="button" disabled={exporting || working} onClick={() => void save('report')}><Download size={16}/> Export PDF</button>}
+            <button className="button primary" disabled={working || !ready} onClick={() => void run()}><Play size={15}/>{working ? 'Running…' : 'Run analysis'}</button>
+          </div>}
         </div>
+        {exporting && <p className="working" role="status">Preparing download…</p>}
+        {exportError && <p className="error" role="alert">{exportError}</p>}
         {view === 'dataset' && <DatasetPanel dataset={dataset} profile={profile} roles={roles} select={select} changeRoles={changeRoles}/>}
-        {view === 'graph' && <section className="card section-pad"><Graph study={study} positions={positions} onPositions={setPositions} onEdges={next => { invalidate(); setEdges(next); }}/></section>}
+        {view === 'graph' && <section className="card section-pad"><Graph study={study} positions={positions} onPositions={setPositions} onEdges={next => { invalidate(); setEdges(next); }} onDownload={columns(roles).length && !exporting ? () => void save('graph') : undefined}/></section>}
         {view === 'results' && <>
           {error && <p className="error" role="alert">{error}</p>}
           {working && <p className="working" role="status">Identifying adjustment sets, fitting estimators, and running refutation tests…</p>}
