@@ -1,13 +1,16 @@
 """FastAPI routes for the CausalLens workspace."""
 import os
+from threading import BoundedSemaphore
+from contextlib import contextmanager
 
-from fastapi import FastAPI, Header
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .datasets import profile, read_dataset
 from .graph import Study, suggest
 
 app = FastAPI(title="CausalLens", version="0.1.0")
+compute_slot = BoundedSemaphore(1)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3000").split(",") if origin.strip()],
@@ -32,3 +35,23 @@ def dataset_profile(path: str | None = None, authorization: str | None = Header(
 def suggest_graph(study: Study, authorization: str | None = Header(default=None)) -> list[dict]:
     """Return an editable hypothesis based on role order and correlation."""
     return suggest(study, read_dataset(study.path, authorization))
+
+
+@contextmanager
+def analysis_slot():
+    """Bound heavy operations to one request on a small instance."""
+    if not compute_slot.acquire(blocking=False):
+        raise HTTPException(503, "The service is processing another analysis. Try again shortly.")
+    try:
+        yield
+    finally:
+        compute_slot.release()
+
+
+@app.post("/analysis")
+def run_analysis(study: Study, authorization: str | None = Header(default=None)) -> dict:
+    """Identify and estimate total effects, and report the robustness checks."""
+    from .analysis import analyze
+
+    with analysis_slot():
+        return analyze(study, read_dataset(study.path, authorization))
