@@ -1,0 +1,27 @@
+"""FastAPI routes for the CausalLens workspace."""
+import os
+
+from fastapi import FastAPI, Header
+from fastapi.middleware.cors import CORSMiddleware
+
+from .datasets import profile, read_dataset
+
+app = FastAPI(title="CausalLens", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:3000").split(",") if origin.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+
+@app.get("/health")
+def health() -> dict:
+    """Provide a lightweight endpoint for hosting health checks."""
+    return {"status": "ok"}
+
+
+@app.get("/profile")
+def dataset_profile(path: str | None = None, authorization: str | None = Header(default=None)) -> dict:
+    """Profile an authenticated upload or the public reference dataset."""
+    return profile(read_dataset(path, authorization))
