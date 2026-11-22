@@ -73,7 +73,14 @@ export async function downloadGraph(study: Study, positions: Positions, finding?
     ctx.fill();
     if (effect !== undefined) {
       ctx.font = 'bold 11px sans-serif';
-      ctx.fillText('ATE ' + effect.toFixed(2), (start + end) / 2 - 20, (firstY + lastY) / 2 - 8);
+      const label = 'ATE ' + effect.toFixed(2);
+      const labelWidth = ctx.measureText(label).width;
+      const x = (start + end - labelWidth) / 2;
+      const y = (firstY + lastY) / 2;
+      ctx.fillStyle = '#f8fbfb';
+      ctx.fillRect(x - 3, y - 10, labelWidth + 6, 15);
+      ctx.fillStyle = stroke;
+      ctx.fillText(label, x, y);
     }
   }
 

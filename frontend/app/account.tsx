@@ -30,7 +30,7 @@ export function Account() {
       const result = provider === 'github'
         ? await client.auth.signInWithOAuth({ provider, options: { redirectTo } })
         : await client.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo } });
-      setMessage(result.error?.message || (provider === 'email' ? 'Check your inbox for a sign-in link. Open it in this browser.' : 'Opening GitHub…'));
+      setMessage(result.error?.message || (provider === 'email' ? 'Check your inbox for a sign-in link.' : 'Opening GitHub…'));
     } catch {
       setMessage('Sign-in is temporarily unavailable.');
     } finally {

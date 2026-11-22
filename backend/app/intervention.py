@@ -78,8 +78,8 @@ def continuous_query(data: pd.DataFrame, graph: nx.DiGraph, variable: str, outco
     model = gcm.StructuralCausalModel(graph)
     frame = data[list(graph)].copy()
     for name in graph:
-        numeric = is_numeric_dtype(frame[name])
-        if not numeric:
+        categorical = not is_numeric_dtype(frame[name]) or frame[name].nunique() == 2
+        if categorical:
             if frame[name].nunique() > 30:
                 raise HTTPException(422, "Interventions support up to 30 levels for categorical covariates.")
             frame[name] = frame[name].astype(str)
@@ -87,19 +87,23 @@ def continuous_query(data: pd.DataFrame, graph: nx.DiGraph, variable: str, outco
             mechanism = gcm.EmpiricalDistribution()
             if graph.in_degree(name) != 0:
                 raise HTTPException(422, "Remove constant nonroot variables from this intervention graph.")
-        elif numeric:
-            mechanism = gcm.AdditiveNoiseModel(gcm.ml.create_linear_regressor())
-        else:
+        elif categorical:
             mechanism = gcm.ClassifierFCM(gcm.ml.create_logistic_regression_classifier(max_iter=500))
+        else:
+            mechanism = gcm.AdditiveNoiseModel(gcm.ml.create_linear_regressor())
         model.set_causal_mechanism(name, mechanism)
     gcm.util.general.set_random_seed(381)
     gcm.fit(model, frame)
     baseline = gcm.draw_samples(model, num_samples=2500)
     counter = gcm.interventional_samples(model, {variable: lambda _: value}, observed_data=baseline)
-    pooled = np.concatenate((baseline[outcome], counter[outcome])).astype(float)
+    predictions = [sample[outcome].to_numpy(dtype=float) for sample in (baseline, counter)]
+    levels = np.sort(data[outcome].unique())
+    if len(levels) == 2:
+        return [f"{level:g}" for level in levels], *[[float((values == level).mean()) for level in levels] for values in predictions]
+    pooled = np.concatenate(predictions)
     bounds = np.histogram_bin_edges(pooled, bins=12)
     labels = [f"{left:.4g} to {right:.4g}" for left, right in zip(bounds[:-1], bounds[1:])]
-    return labels, *(list(np.histogram(frame[outcome], bins=bounds)[0] / len(frame)) for frame in (baseline, counter))
+    return labels, *(list(np.histogram(values, bins=bounds)[0] / len(values)) for values in predictions)
 
 
 def intervene(query: Query, frame: pd.DataFrame) -> dict:
@@ -128,7 +132,7 @@ def intervene(query: Query, frame: pd.DataFrame) -> dict:
     else:
         labels, before, after = continuous_query(data, graph, variable, outcome, value)
         method = "DoWhy structural causal model"
-        detail = "The treatment is fixed at the exact value. Continuous mechanisms use linear models with sampled residuals."
+        detail = "The treatment is fixed at the exact value. The model uses linear mechanisms for continuous variables and classifiers for categorical variables."
     figure = go.Figure([
         go.Bar(name="Modeled baseline", x=labels, y=before, marker_color="#8497b8", hovertemplate="%{x}<br>%{y:.1%}<extra></extra>"),
         go.Bar(name="After intervention", x=labels, y=after, marker_color="#168776", hovertemplate="%{x}<br>%{y:.1%}<extra></extra>"),

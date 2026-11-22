@@ -6,7 +6,6 @@ from pathlib import Path
 
 import networkx as nx
 import pandas as pd
-from fastapi import HTTPException
 from pydantic import BaseModel, FiniteFloat
 from reportlab.graphics.shapes import Drawing, Line, Polygon, Rect, String
 from reportlab.lib import colors

@@ -11,5 +11,6 @@ dowhy==0.12
 causalnex==0.12.1
 pgmpy==0.1.19
 setuptools==80.9.0
+torch==2.14.1
 plotly==5.24.1
 reportlab==4.4.0
