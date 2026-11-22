@@ -5,6 +5,7 @@ from fastapi import FastAPI, Header
 from fastapi.middleware.cors import CORSMiddleware
 
 from .datasets import profile, read_dataset
+from .graph import Study, suggest
 
 app = FastAPI(title="CausalLens", version="0.1.0")
 app.add_middleware(
@@ -25,3 +26,9 @@ def health() -> dict:
 def dataset_profile(path: str | None = None, authorization: str | None = Header(default=None)) -> dict:
     """Profile an authenticated upload or the public reference dataset."""
     return profile(read_dataset(path, authorization))
+
+
+@app.post("/graph/suggest")
+def suggest_graph(study: Study, authorization: str | None = Header(default=None)) -> list[dict]:
+    """Return an editable hypothesis based on role order and correlation."""
+    return suggest(study, read_dataset(study.path, authorization))

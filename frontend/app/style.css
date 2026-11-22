@@ -1,1 +1,2 @@
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:#162933}button,input,select{font:inherit}button{cursor:pointer}
+.graph-canvas{height:225px;background:#f9fbfb}.graph-canvas.editable{height:440px}
