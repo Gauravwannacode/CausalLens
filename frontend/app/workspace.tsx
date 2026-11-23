@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Activity, BarChart3, BookOpen, ChevronRight, CircleHelp, Database, Download, FlaskConical, GitBranch, Play, ScanLine } from 'lucide-react';
+import { BarChart3, BookOpen, ChevronRight, Database, Download, FlaskConical, GitBranch, Play } from 'lucide-react';
+import { MotionConfig, motion } from 'motion/react';
 import { Account } from './account';
 import { DatasetPanel, Roles } from './dataset';
 import { Graph } from './graph';
@@ -16,7 +17,8 @@ type View = 'dataset' | 'graph' | 'results' | 'intervention' | 'guide';
 const navigation = [
   { id: 'dataset', label: 'Dataset', icon: Database },
   { id: 'graph', label: 'Causal graph', icon: GitBranch },
-  { id: 'results', label: 'Analysis results', icon: BarChart3 },
+  { id: 'results', label: 'Results', icon: BarChart3 },
+  { id: 'intervention', label: 'Interventions', icon: FlaskConical },
 ] as const;
 const headings: Record<View, { title: string; description: string }> = {
   dataset: { title: 'Dataset', description: 'Inspect your data and assign each variable a role in the study.' },
@@ -49,10 +51,20 @@ export function Workspace() {
   const [error, setError] = useState('');
   const [exportError, setExportError] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const requestGeneration = useRef(0);
   const study = { ...roles, path: dataset.path, edges };
   const ready = Boolean(roles.outcome && roles.treatments.length);
   const current = analysis?.results.find(item => item.treatment === treatment) || analysis?.results[0];
+  const title = view === 'results' && !dataset.path && roles.outcome === sampleRoles.outcome
+    && roles.treatments.length === 1 && roles.treatments[0] === sampleRoles.treatments[0]
+    ? 'Training & performance' : headings[view].title;
+
+  function navigate(next: View) {
+    if (view === next) return;
+    setView(next);
+    window.scrollTo(0, 0);
+  }
 
   function invalidate() {
     requestGeneration.current += 1;
@@ -103,7 +115,7 @@ export function Workspace() {
   async function run() {
     const generation = ++requestGeneration.current;
     setWorking(true);
-    setView('results');
+    navigate('results');
     setError('');
     try {
       const result = await analyze(study);
@@ -118,28 +130,30 @@ export function Workspace() {
     }
   }
 
-  return <>
+  return <MotionConfig reducedMotion="user">
     <header className="app-header">
-      <div className="identity"><span className="brand-mark"><ScanLine size={23}/><Activity size={12}/></span><span>CausalLens</span><span className="brand-divider"/><span className="brand-tag">Causal Inference Workbench</span></div>
-      <div className="header-actions"><button className="button header-help" onClick={() => setView('guide')}><CircleHelp size={16}/> Methods guide</button><Account/></div>
+      <button className="identity" onClick={() => navigate('results')} aria-label="CausalLens results"><span className="brand-mark" aria-hidden="true"/><span>CausalLens<span className="brand-period">.</span></span></button>
+      <div className="header-actions"><button className="button header-help" onClick={() => navigate('guide')} aria-label="Methods guide"><BookOpen size={16}/><span>Methods guide</span></button><Account open={accountOpen} setOpen={setAccountOpen}/></div>
     </header>
     <div className="app-layout">
       <aside className="sidebar" aria-label="Workspace navigation">
         <div className="side-content">
           <div className="side-label">WORKSPACE</div>
           <div className="data-chip"><div className="data-icon"><Database size={17}/></div><div><strong title={dataset.name}>{dataset.name}</strong><small>{dataset.path ? 'Private dataset' : 'Sample dataset'}</small></div></div>
-          <div className="side-label nav-label">ANALYSIS</div>
-          <nav>
-            {navigation.map(({ id, label, icon: Icon }) => <button key={id} aria-current={view === id ? 'page' : undefined} className={view === id ? 'nav-active' : ''} onClick={() => setView(id)}><Icon size={18}/><span>{label}</span>{view === id && <span className="nav-indicator"/>}</button>)}
-            <button aria-current={view === 'intervention' ? 'page' : undefined} className={view === 'intervention' ? 'nav-active' : ''} onClick={() => setView('intervention')}><FlaskConical size={18}/><span>Interventional query</span>{view === 'intervention' && <span className="nav-indicator"/>}</button>
+          <nav aria-label="Study views">
+            {navigation.map(({ id, label, icon: Icon }) => <button key={id} title={label} aria-label={label} aria-current={view === id ? 'page' : undefined} className={view === id ? 'nav-active' : ''} onClick={() => navigate(id)}>
+              {view === id && <motion.span layoutId="navigation-active" className="nav-highlight" transition={{ type: 'spring', stiffness: 440, damping: 34 }}/>}
+              <Icon size={18}/><span className="nav-text">{label}</span>
+            </button>)}
           </nav>
         </div>
-        <button className={'side-guide ' + (view === 'guide' ? 'nav-active' : '')} onClick={() => setView('guide')}><BookOpen size={17}/> Methods &amp; concepts</button>
+        <div className="side-footer">CAUSAL INFERENCE WORKBENCH</div>
       </aside>
       <main className="workspace">
+        <motion.div key={view} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .25 }}>
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14}/><span>{headings[view].title}</span></div>
         <div className="page-heading">
-          <div><h1>{headings[view].title}</h1><p>{headings[view].description}</p></div>
+          <div><h1>{title}</h1><p>{headings[view].description}</p></div>
           {view !== 'guide' && <div className="toolbar page-actions">
             {(view === 'results' || view === 'intervention') && analysis && <button className="button" disabled={exporting || working} onClick={() => void save('report')}><Download size={16}/> Export PDF</button>}
             <button className="button primary" disabled={working || !ready} onClick={() => void run()}><Play size={15}/>{working ? 'Running…' : 'Run analysis'}</button>
@@ -147,17 +161,18 @@ export function Workspace() {
         </div>
         {exporting && <p className="working" role="status">Preparing download…</p>}
         {exportError && <p className="error" role="alert">{exportError}</p>}
-        {view === 'dataset' && <DatasetPanel dataset={dataset} profile={profile} roles={roles} select={select} changeRoles={changeRoles}/>}
+        {view === 'dataset' && <DatasetPanel dataset={dataset} profile={profile} roles={roles} select={select} changeRoles={changeRoles} onSignIn={() => setAccountOpen(true)}/>}
         {view === 'graph' && <section className="card section-pad"><Graph study={study} positions={positions} onPositions={setPositions} onEdges={next => { invalidate(); setEdges(next); }} onDownload={columns(roles).length && !exporting ? () => void save('graph') : undefined}/></section>}
         {view === 'results' && <>
           {error && <p className="error" role="alert">{error}</p>}
           {working && <p className="working" role="status">Identifying adjustment sets, fitting estimators, and running refutation tests…</p>}
-          {analysis ? <Results analysis={analysis} treatment={treatment} setTreatment={setTreatment} study={study} positions={positions} onEdit={() => setView('graph')}/>
-            : !working && <section className="card section-pad"><h2>No current analysis</h2><p className="muted">Assign variables, draw the DAG, and run the analysis to see the estimated effects.</p><div className="toolbar"><button className="button" onClick={() => setView('dataset')}>Open dataset</button><button className="button" onClick={() => setView('graph')}>Edit DAG</button></div></section>}
+          {analysis ? <Results analysis={analysis} treatment={treatment} setTreatment={setTreatment} study={study} positions={positions} onEdit={() => navigate('graph')}/>
+            : !working && <section className="card section-pad"><h2>No current analysis</h2><p className="muted">Assign variables, draw the DAG, and run the analysis to see the estimated effects.</p><div className="toolbar"><button className="button" onClick={() => navigate('dataset')}>Open dataset</button><button className="button" onClick={() => navigate('graph')}>Edit DAG</button></div></section>}
         </>}
         {view === 'guide' && <Guide/>}
         {view === 'intervention' && <Intervention study={study} ready={ready} result={distribution} onResult={setDistribution}/>}
+        </motion.div>
       </main>
     </div>
-  </>;
+  </MotionConfig>;
 }

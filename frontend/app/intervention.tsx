@@ -20,7 +20,17 @@ function Plot({ result }: { result: Distribution }) {
     import('plotly.js-basic-dist-min').then(plotly => {
       if (!disposed && element) {
         purge = plotly.purge;
-        return plotly.react(element, result.plot.data, result.plot.layout, { responsive: true, displayModeBar: false });
+        const layout = result.plot.layout as { xaxis?: object; yaxis?: object; legend?: object };
+        const compact = element.clientWidth < 500;
+        const traces = result.plot.data.map((trace, index) => ({ ...trace, marker: { color: index === 0 ? '#9bace0' : '#c7fa90' } }));
+        return plotly.react(element, traces, {
+          ...layout,
+          paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', font: { color: '#c8d5d9', size: compact ? 10 : 12 },
+          xaxis: { ...layout.xaxis, tickangle: compact ? -35 : 0, gridcolor: '#334449' },
+          yaxis: { ...layout.yaxis, gridcolor: '#334449', zerolinecolor: '#64767d' },
+          legend: { ...layout.legend, y: 1.06 },
+          margin: { t: 39, r: 12, b: compact ? 85 : 66, l: compact ? 40 : 55 },
+        }, { responsive: true, displayModeBar: false });
       }
     }).catch(() => { if (!disposed) setFailed(true); });
     return () => { disposed = true; if (element) purge?.(element); };

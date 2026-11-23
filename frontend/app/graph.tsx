@@ -5,7 +5,7 @@ import {
   type Connection, type Node, type NodeChange, type NodeProps, type ReactFlowInstance,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { GitBranch, ImageDown, Sparkles, Trash2 } from 'lucide-react';
+import { GitBranch, ImageDown, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Arrow, canConnect, graphVariables, Positions, Study, suggestEdges } from '../lib/study';
 
 type Variable = Node<{ role: string; title: string }, 'variable'>;
@@ -19,7 +19,7 @@ function VariableNode({ data }: NodeProps<Variable>) {
 }
 
 const nodeTypes = { variable: VariableNode };
-const colors = { covariate: '#93a6b3', effect: '#168778' };
+const colors = { covariate: '#a6b3c0', effect: '#c7fa90' };
 
 export function Graph({ study, positions, onPositions, onEdges, effects, onDownload }: {
   study: Study; positions: Positions; onPositions?: (positions: Positions) => void;
@@ -28,6 +28,9 @@ export function Graph({ study, positions, onPositions, onEdges, effects, onDownl
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string>();
+  const [source, setSource] = useState('');
+  const [target, setTarget] = useState('');
+  const [inspected, setInspected] = useState<Variable['data']>();
   const [flow, setFlow] = useState<ReactFlowInstance<Variable>>();
   const canvas = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
@@ -46,17 +49,18 @@ export function Graph({ study, positions, onPositions, onEdges, effects, onDownl
     const color = effect === undefined ? colors.covariate : colors.effect;
     return { ...edge, id, label: editable ? 'assumed' : effect === undefined ? undefined : 'ATE ' + effect.toFixed(2),
       markerEnd: { type: MarkerType.ArrowClosed, color },
-      style: { stroke: id === selected ? '#243956' : color, strokeWidth: effect === undefined ? 1.4 : 2.2 },
-      labelStyle: { fill: color, fontWeight: 700 }, labelBgStyle: { fill: '#ffffff', fillOpacity: 0.94 },
+      animated: effect !== undefined,
+      style: { stroke: id === selected ? colors.effect : color, strokeWidth: effect === undefined ? 1.5 : 2.6 },
+      labelStyle: { fill: color, fontWeight: 700 }, labelBgStyle: { fill: '#14201e', fillOpacity: 0.96 },
     };
   });
 
-  function connect(connection: Connection) {
-    if (busy) return;
+  function connect(connection: Arrow | Connection) {
+    if (busy || !connection.source || !connection.target) return;
     if (study.edges.length >= 120) { setError('A causal graph supports up to 120 edges.'); return; }
     if (canConnect(study.edges, connection.source, connection.target)) {
       setError('');
-      onEdges?.([...study.edges, connection]);
+      onEdges?.([...study.edges, { source: connection.source, target: connection.target }]);
     } else setError('That connection would duplicate an arrow or create a directed cycle.');
   }
 
@@ -80,24 +84,36 @@ export function Graph({ study, positions, onPositions, onEdges, effects, onDownl
         catch (failure) { setError(failure instanceof Error ? failure.message : 'Graph suggestion failed.'); }
         finally { setBusy(false); }
       }}><Sparkles size={16}/> {busy ? 'Checking associations…' : 'Suggest structure'}</button>
-      <button className="button" disabled={busy || selected === undefined} onClick={() => {
-        onEdges(study.edges.filter((_, index) => String(index) !== selected)); setSelected(undefined);
-      }}><Trash2 size={16}/> Remove selected edge</button>
       <button className="button graph-download" disabled={!onDownload} onClick={onDownload}><ImageDown size={16}/> Download PNG</button>
     </div>}
     <div ref={canvas} className={'graph-canvas ' + (editable ? 'editable' : '')} aria-label="Directed acyclic graph">
       {!nodes.length ? <p className="graph-empty"><GitBranch size={20}/> Assign variable roles in the dataset panel.</p> :
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onInit={setFlow} onNodesChange={editable ? move : undefined}
           onConnect={editable ? connect : undefined} onEdgeClick={editable ? (_, edge) => setSelected(edge.id) : undefined}
+          onNodeClick={editable ? undefined : (_, node) => setInspected(node.data)} colorMode="dark"
           onPaneClick={() => setSelected(undefined)} nodesDraggable={editable} nodesConnectable={editable}
           elementsSelectable={editable} fitView fitViewOptions={{ padding: 0.19, maxZoom: 1.15 }} minZoom={0.15}
           panOnDrag={editable} zoomOnScroll={false} zoomOnPinch={editable} zoomOnDoubleClick={false}
           proOptions={{ hideAttribution: true }}>
-          <Background gap={18} size={1} color="#d5dfdf"/>
+          <Background gap={18} size={1.25} color="#425658"/>
           {editable && <><Controls showInteractive={false}/><MiniMap pannable zoomable /></>}
         </ReactFlow>}
     </div>
-    {editable && <p className="muted graph-help">Drag from a node’s right handle to another node’s left handle. Suggestions use numeric correlation and assume covariates precede treatment and outcome. Review every arrow against domain knowledge.</p>}
+    {!editable && inspected && <p className="graph-inspection" role="status"><strong>{inspected.title}</strong> · {inspected.role}</p>}
+    {editable && nodes.length > 1 && <div className="edge-tools">
+      <form className="edge-form" onSubmit={event => { event.preventDefault(); connect({ source, target }); }}>
+        <label>From<select value={source} onChange={event => setSource(event.target.value)} required><option value="">Select cause</option>{nodes.map(node => <option key={node.id}>{node.id}</option>)}</select></label>
+        <label>To<select value={target} onChange={event => setTarget(event.target.value)} required><option value="">Select effect</option>{nodes.map(node => <option key={node.id} disabled={node.id === source}>{node.id}</option>)}</select></label>
+        <button className="button primary" disabled={busy || !source || !target || source === target}><Plus size={16}/> Add edge</button>
+      </form>
+      {!!edges.length && <div className="edge-form edge-remove">
+        <label>Existing edge<select value={selected ?? ''} onChange={event => setSelected(event.target.value || undefined)}><option value="">Select an edge</option>{edges.map(edge => <option key={edge.id} value={edge.id}>{edge.source} → {edge.target}</option>)}</select></label>
+        <button className="button" disabled={busy || selected === undefined} onClick={() => {
+          onEdges(study.edges.filter((_, index) => String(index) !== selected)); setSelected(undefined);
+        }}><Trash2 size={16}/> Remove edge</button>
+      </div>}
+    </div>}
+    {editable && <p className="muted graph-help">Use the selectors or drag between node handles. Review every suggested arrow against your knowledge of the study.</p>}
     {error && <p className="error" role="alert">{error}</p>}
   </>;
 }

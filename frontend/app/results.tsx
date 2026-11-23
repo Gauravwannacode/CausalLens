@@ -1,5 +1,6 @@
 'use client';
-import { ArrowDownRight, CheckCircle2, CircleAlert, GitBranch, Info, MinusCircle, ShieldCheck } from 'lucide-react';
+import { motion } from 'motion/react';
+import { ArrowDownRight, CheckCircle2, ChevronDown, CircleAlert, GitBranch, Info, MinusCircle, ShieldCheck } from 'lucide-react';
 import { Graph } from './graph';
 import type { Analysis, Finding } from '../lib/result';
 import type { Positions, Study } from '../lib/study';
@@ -43,17 +44,25 @@ export function Results({ analysis, treatment, setTreatment, study, positions, o
   const stable = result.refutations.filter(check => check.status === 'Stable').length;
   return <div className="stack results">
     {menu}
-    <section className="finding card">
+    <section className="finding card" onPointerMove={event => {
+      if (event.pointerType !== 'mouse') return;
+      const box = event.currentTarget.getBoundingClientRect();
+      event.currentTarget.style.setProperty('--spot-x', event.clientX - box.left + 'px');
+      event.currentTarget.style.setProperty('--spot-y', event.clientY - box.top + 'px');
+    }}>
+      <div className="signal-field" aria-hidden="true"><div className="signal-rings"/><i/><span/></div>
       <div className="finding-main">
-        <div className="finding-label"><ShieldCheck size={17}/> PRIMARY FINDING</div>
-        <h2>Estimated treatment effect</h2>
+        <h2 className="finding-label"><ShieldCheck size={17}/> Average treatment effect</h2>
+        <div className="finding-number"><motion.strong key={primary.effect} aria-label={signed(primary.effect)}
+          initial={{ opacity: .7, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .38 }}>
+          {signed(primary.effect)}
+        </motion.strong><span>{result.outcome}</span></div>
         <p>{result.summary}</p>
-        <div className="finding-note"><span className={stable === result.refutations.length ? 'pill pass' : 'pill attention'}>
+        <div className="finding-note"><span className="pill">95% CI [{primary.ci?.map(number).join(', ')}]</span><span className={stable === result.refutations.length ? 'pill pass' : 'pill attention'}>
           {stable === result.refutations.length ? <CheckCircle2 size={13}/> : <CircleAlert size={13}/>}
           {stable} of {result.refutations.length} checks stable
-        </span><span>{analysis.rows.toLocaleString()} observations{analysis.sampled && ' (sampled)'}{analysis.dropped > 0 && ' · ' + analysis.dropped.toLocaleString() + ' incomplete rows excluded'}</span></div>
+        </span><span className="pill">{analysis.rows.toLocaleString()} observations{analysis.sampled && ' (sampled)'}{analysis.dropped > 0 && ' · ' + analysis.dropped.toLocaleString() + ' incomplete rows excluded'}</span></div>
       </div>
-      <div className="finding-number"><span>AVERAGE TREATMENT EFFECT</span><strong>{signed(primary.effect)}</strong><small>95% CI [{primary.ci?.map(number).join(', ')}]</small></div>
     </section>
     <div className="result-grid">
       <section className="card chart-card">
@@ -74,20 +83,22 @@ export function Results({ analysis, treatment, setTreatment, study, positions, o
         <header className="card-heading"><div className="card-icon indigo"><ArrowDownRight size={18}/></div>
           <div><h2>Estimator comparison</h2><p>Estimates in original outcome units</p></div>
         </header>
-        <div className="table-scroll"><table><thead><tr><th>Estimator</th><th>ATE</th><th>95% CI</th><th>p-value</th></tr></thead>
+        <div className="table-scroll"><table className="responsive-table estimates-table"><thead><tr><th>Estimator</th><th>ATE</th><th>95% CI</th><th>p-value</th></tr></thead>
           <tbody>{result.estimates.map((row, index) => <tr key={row.method}><th scope="row">{row.method}{index === 0 && <small className="table-note">Primary estimator</small>}{row.reason && <small className="table-note">{row.reason}</small>}</th>
-            <td className="effect">{signed(row.effect)}</td><td>{row.ci ? row.ci.map(number).join(' to ') : '—'}</td><td>{pValue(row.pValue)}</td></tr>)}</tbody></table></div>
+            <td data-label="ATE" className="effect">{signed(row.effect)}</td><td data-label="95% CI">{row.ci ? row.ci.map(number).join(' to ') : '—'}</td><td data-label="p-value">{pValue(row.pValue)}</td></tr>)}</tbody></table></div>
         <p className="lower-note"><strong>Adjustment set:</strong> {result.adjustment.join(', ') || 'None implied by the DAG'}</p>
       </section>
       <section className="card lower-card">
         <header className="card-heading"><div className="card-icon teal"><ShieldCheck size={18}/></div>
           <div><h2>Refutation tests</h2><p>Stress tests for the primary estimate</p></div>
         </header>
-        <div className="refutations">{result.refutations.map(check => <div key={check.name} className="check">
+        <div className="refutations">{result.refutations.map(check => <details key={check.name} className="check">
+          <summary>
           {check.status === 'Stable' ? <CheckCircle2 size={18} className="teal-text"/> : <MinusCircle size={18} className="warning-text"/>}
-          <div><strong>{check.name}</strong><p>{check.description}</p></div>
-          <div className="check-value"><span>{check.status}</span><small>{check.pValue === undefined ? '—' : 'p ' + (check.pValue < 0.001 ? pValue(check.pValue) : '= ' + pValue(check.pValue))} · Δ {check.effect === undefined ? '—' : signed(check.effect - check.reference)}</small></div>
-        </div>)}</div>
+          <strong>{check.name}</strong><span className={'check-value ' + (check.status === 'Stable' ? 'teal-text' : 'warning-text')}>{check.status}</span><ChevronDown size={15} className="check-arrow"/>
+          </summary>
+          <p>{check.description} <small>{check.pValue === undefined ? '—' : 'p ' + (check.pValue < 0.001 ? pValue(check.pValue) : '= ' + pValue(check.pValue))} · Δ {check.effect === undefined ? '—' : signed(check.effect - check.reference)}</small></p>
+        </details>)}</div>
       </section>
     </div>
   </div>;

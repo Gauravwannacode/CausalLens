@@ -6,15 +6,17 @@ import { browserClient } from '../lib/supabase';
 
 export type Roles = { outcome: string; treatments: string[]; covariates: string[] };
 
-export function DatasetPanel({ dataset, profile, roles, select, changeRoles }: {
+export function DatasetPanel({ dataset, profile, roles, select, changeRoles, onSignIn }: {
   dataset: Dataset; profile: Profile | null; roles: Roles;
   select: (dataset: Dataset) => Promise<void>; changeRoles: (roles: Roles) => void;
+  onSignIn: () => void;
 }) {
   const [client] = useState(browserClient);
   const [owner, setOwner] = useState<string>();
   const [files, setFiles] = useState<Dataset[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [opened, setOpened] = useState('');
 
   useEffect(() => {
     if (!client) return;
@@ -42,6 +44,7 @@ export function DatasetPanel({ dataset, profile, roles, select, changeRoles }: {
 
   async function open(next: Dataset, file?: File) {
     setMessage('');
+    setOpened('');
     setBusy(true);
     try {
       if (file) {
@@ -57,6 +60,7 @@ export function DatasetPanel({ dataset, profile, roles, select, changeRoles }: {
         setFiles(previous => [next, ...previous]);
       }
       await select(next);
+      setOpened(next.path ? 'Dataset opened.' : 'Sample dataset loaded.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'The dataset could not be opened.');
     } finally {
@@ -69,13 +73,13 @@ export function DatasetPanel({ dataset, profile, roles, select, changeRoles }: {
       <h2>Dataset library</h2>
       <p className="muted">Upload a UTF-8 CSV up to 10 MB. Files are private to your account.</p>
       <div className="toolbar">
-        <label className={'button primary ' + (!owner || busy ? 'disabled' : '')}><FileUp size={17}/> Upload CSV
-          <input className="sr-only" type="file" accept=".csv,text/csv" disabled={!owner || busy} onChange={event => {
+        {owner ? <label className={'button primary ' + (busy ? 'disabled' : '')}><FileUp size={17}/> Upload CSV
+          <input className="sr-only" type="file" accept=".csv,text/csv" disabled={busy} onChange={event => {
             const file = event.target.files?.[0];
             if (file) void open({ name: file.name }, file);
             event.target.value = '';
           }}/>
-        </label>
+        </label> : <button className="button primary" onClick={onSignIn}><FileUp size={17}/> Upload CSV</button>}
         <button className="button" disabled={busy} onClick={() => void open({ name: 'training_outcomes.csv' })}><Database size={16}/> Load sample</button>
         {!!owner && !!files.length && <select aria-label="Choose a saved dataset" value="" disabled={busy} onChange={event => {
           const next = files.find(item => item.path === event.target.value);
@@ -84,19 +88,20 @@ export function DatasetPanel({ dataset, profile, roles, select, changeRoles }: {
       </div>
       {!owner && <p className="muted">Sign in to upload and reopen your CSV files.</p>}
       {busy && <p role="status">Opening and profiling dataset…</p>}
+      {opened && <p className="working" role="status">{opened}</p>}
       {message && <p className="error" role="alert">{message}</p>}
     </section>
     {profile && <section className="card section-pad">
       <h2>{dataset.name}</h2>
       <p className="muted">{profile.rows.toLocaleString()} observations · {profile.columns.length} variables</p>
-      <div className="table-scroll"><table><thead><tr><th>Variable</th><th>Type</th><th>Missing</th><th>Distribution</th><th>Role</th></tr></thead>
+      <div className="table-scroll"><table className="responsive-table profile-table"><thead><tr><th>Variable</th><th>Type</th><th>Missing</th><th>Distribution</th><th>Role</th></tr></thead>
         <tbody>{profile.columns.map(column => {
           const role = roles.outcome === column.name ? 'outcome' : roles.treatments.includes(column.name) ? 'treatment' : roles.covariates.includes(column.name) ? 'covariate' : '';
           const max = Math.max(1, ...column.distribution.map(bin => bin.count));
-          return <tr key={column.name}><th scope="row">{column.name}</th><td>{column.kind}</td><td>{column.missing.toLocaleString()}</td>
-            <td><div className="mini-chart" role="img" aria-label={column.distribution.map(bin => bin.label + ': ' + bin.count).join('; ') || 'No values'}>
+          return <tr key={column.name}><th scope="row">{column.name}</th><td data-label="Type">{column.kind}</td><td data-label="Missing">{column.missing.toLocaleString()}</td>
+            <td data-label="Distribution"><div className="mini-chart" role="img" aria-label={column.distribution.map(bin => bin.label + ': ' + bin.count).join('; ') || 'No values'}>
               {column.distribution.map(bin => <span key={bin.label} title={bin.label + ': ' + bin.count} style={{ height: Math.max(2, bin.count * 100 / max) + '%' }}/>)}
-            </div></td><td><select aria-label={'Role for ' + column.name} value={role} onChange={event => {
+            </div></td><td data-label="Role"><select aria-label={'Role for ' + column.name} value={role} onChange={event => {
               const next = event.target.value;
               changeRoles({
                 outcome: next === 'outcome' ? column.name : roles.outcome === column.name ? '' : roles.outcome,
