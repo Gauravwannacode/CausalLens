@@ -331,7 +331,7 @@ select, input:not([type=file]) { min-height: 42px; min-width: 0; max-width: 100%
   .header-actions { gap: 3px; }
   .header-actions .header-help span { display: none; }
   .header-actions .header-help { padding-inline: 7px; }
-  .account-button { max-width: 90px; }
+  .account-button { max-width: 105px; padding-inline: 8px; }
   .identity { font-size: 1.21rem; gap: 6px; }
   .brand-mark { height: 22px; width: 23px; }
   .toolbar { gap: 6px; }
