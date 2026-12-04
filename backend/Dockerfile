@@ -14,9 +14,11 @@ RUN apt-get update \
 
 WORKDIR /service
 COPY requirements.txt .
-# The CPU wheel prevents a transitive GPU runtime from entering the free-tier image.
-RUN pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.14.1+cpu' \
-    && pip install -r requirements.txt
+# Select the CPU wheel from PyTorch and resolve its dependencies through PyPI.
+RUN python -m pip install --upgrade pip \
+    && python -m pip install --no-deps --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu 'torch==2.14.1+cpu' \
+    && python -m pip install -r requirements.txt \
+    && python -m pip check
 
 COPY app ./app
 RUN groupadd --system causallens && useradd --system --gid causallens causallens
